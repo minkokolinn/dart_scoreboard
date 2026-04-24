@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Darts 501 Consistent</title>
+    <style>
+        :root {
+            --p1-color: #e94560;
+            --p2-color: #00d2ff;
+            --bg-color: #1a1a2e;
+            --panel-color: #16213e;
+            --accent: #533483;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg-color);
+            color: #fff; margin: 0; padding: 10px;
+            display: flex; flex-direction: column; align-items: center; min-height: 100vh;
+        }
+
+        /* Interaction Effects */
+        @keyframes pulseScore {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); color: gold; text-shadow: 0 0 15px gold; }
+            100% { transform: scale(1); }
+        }
+        .pulse { animation: pulseScore 0.2s ease-out; }
+
+        button {
+            position: relative; overflow: hidden;
+            padding: 12px 5px; border: none; border-radius: 8px;
+            background: #0f3460; color: white; font-weight: bold;
+            cursor: pointer; transition: transform 0.1s;
+            touch-action: manipulation;
+        }
+        button:active { transform: scale(0.9); }
+
+        .ripple {
+            position: absolute; background: rgba(255, 255, 255, 0.3);
+            border-radius: 50%; transform: scale(0);
+            animation: ripple-animation 0.4s linear;
+            pointer-events: none;
+        }
+        @keyframes ripple-animation { to { transform: scale(4); opacity: 0; } }
+
+        .scoreboard { display: flex; gap: 10px; width: 100%; max-width: 600px; margin-bottom: 15px; }
+        .player-panel {
+            flex: 1; background: var(--panel-color); padding: 15px;
+            border-radius: 12px; text-align: center; border: 3px solid transparent;
+            transition: 0.3s;
+        }
+        .active { border-color: gold; box-shadow: 0 0 15px rgba(255, 215, 0, 0.2); }
+        .score { font-size: clamp(2.5rem, 10vw, 4rem); font-weight: bold; font-family: monospace; margin: 5px 0; }
+        
+        .controls {
+            background: var(--panel-color); padding: 15px; border-radius: 15px;
+            width: 100%; max-width: 500px; display: grid;
+            grid-template-columns: repeat(4, 1fr); gap: 8px;
+        }
+        .multipliers { grid-column: span 4; display: flex; gap: 8px; margin-bottom: 5px; }
+        .btn-mult { flex: 1; background: #233554; border: 1px solid var(--accent); }
+        .btn-mult.selected { background: gold; color: black; border-color: #fff; }
+        .btn-special { background: var(--p1-color); }
+        .btn-reset { grid-column: span 2; background: #444; }
+        .status-msg { margin: 10px; color: gold; font-weight: bold; min-height: 1.2em; font-size: 1.1rem; }
+
+        @media (max-width: 450px) { .scoreboard { flex-direction: column; } }
+    </style>
+</head>
+<body>
+
+    <h1>DARTS 501</h1>
+    
+    <div class="scoreboard">
+        <div id="panel-0" class="player-panel">
+            <div style="color:var(--p1-color); font-weight:bold; letter-spacing: 1px;">PLAYER 1</div>
+            <div id="score-0" class="score">501</div>
+            <div id="last-0" style="font-size:0.85rem; opacity:0.7;">Last Turn: -</div>
+        </div>
+        <div id="panel-1" class="player-panel">
+            <div style="color:var(--p2-color); font-weight:bold; letter-spacing: 1px;">PLAYER 2</div>
+            <div id="score-1" class="score">501</div>
+            <div id="last-1" style="font-size:0.85rem; opacity:0.7;">Last Turn: -</div>
+        </div>
+    </div>
+
+    <div id="status" class="status-msg">PLAYER 1: Dart 1</div>
+
+    <div class="controls">
+        <div class="multipliers">
+            <button class="btn-mult" id="m1" onclick="setMult(1)">SINGLE</button>
+            <button class="btn-mult" id="m2" onclick="setMult(2)">DOUBLE</button>
+            <button class="btn-mult" id="m3" onclick="setMult(3)">TRIPLE</button>
+        </div>
+        <script>
+            for(let i=1; i<=20; i++) {
+                document.write(`<button onclick="createRipple(event); handleDart(${i})">${i}</button>`);
+            }
+        </script>
+        <button class="btn-special" onclick="createRipple(event); handleDart(25)">BULL</button>
+        <button class="btn-special" onclick="createRipple(event); handleDart(0)">MISS</button>
+        <button class="btn-reset" onclick="createRipple(event); resetGame()">RESET GAME</button>
+    </div>
+
+<script>
+    let scores = [501, 501];
+    let currentPlayer = 0; 
+    let currentMult = 1;
+    let dartsInTurn = 0;
+    let turnScore = 0;
+    let scoreAtStartOfTurn = 501;
+
+    function createRipple(event) {
+        const button = event.currentTarget;
+        const ripple = document.createElement("span");
+        const rect = button.getBoundingClientRect();
+        const size = Math.max(rect.width, rect.height);
+        const x = event.clientX - rect.left - size / 2;
+        const y = event.clientY - rect.top - size / 2;
+        ripple.style.width = ripple.style.height = `${size}px`;
+        ripple.style.left = `${x}px`;
+        ripple.style.top = `${y}px`;
+        ripple.classList.add("ripple");
+        button.appendChild(ripple);
+        setTimeout(() => ripple.remove(), 400);
+    }
+
+    function setMult(m) {
+        currentMult = m;
+        document.querySelectorAll('.btn-mult').forEach(b => b.classList.remove('selected'));
+        document.getElementById('m'+m).classList.add('selected');
+    }
+
+    function handleDart(val) {
+        const scoreDisplay = document.getElementById(`score-${currentPlayer}`);
+        scoreDisplay.classList.remove('pulse');
+        void scoreDisplay.offsetWidth;
+        scoreDisplay.classList.add('pulse');
+
+        let points = val * currentMult;
+        if (val === 25) points = (currentMult === 2) ? 50 : 25;
+
+        let remaining = scores[currentPlayer] - points;
+
+        if (remaining < 0 || remaining === 1) {
+            document.getElementById('status').innerText = "BUST!";
+            scores[currentPlayer] = scoreAtStartOfTurn;
+            setTimeout(endTurn, 1000); 
+            return;
+        }
+
+        scores[currentPlayer] = remaining;
+        turnScore += points;
+        dartsInTurn++;
+
+        if (remaining === 0) {
+            updateDisplay();
+            setTimeout(() => { alert(`PLAYER ${currentPlayer + 1} WINS!`); resetGame(); }, 50);
+            return;
+        }
+
+        if (dartsInTurn === 3) {
+            setTimeout(endTurn, 300);
+        } else {
+            updateDisplay();
+            document.getElementById('status').innerText = `PLAYER ${currentPlayer + 1}: Dart ${dartsInTurn + 1}`;
+        }
+        setMult(1); 
+    }
+
+    function endTurn() {
+        document.getElementById(`last-${currentPlayer}`).innerText = `Last Turn: ${turnScore}`;
+        currentPlayer = (currentPlayer === 0) ? 1 : 0;
+        dartsInTurn = 0;
+        turnScore = 0;
+        scoreAtStartOfTurn = scores[currentPlayer];
+        updateDisplay();
+        document.getElementById('status').innerText = `PLAYER ${currentPlayer + 1}: Dart 1`;
+        setMult(1);
+    }
+
+    function updateDisplay() {
+        document.getElementById('score-0').innerText = scores[0];
+        document.getElementById('score-1').innerText = scores[1];
+        document.getElementById('panel-0').classList.toggle('active', currentPlayer === 0);
+        document.getElementById('panel-1').classList.toggle('active', currentPlayer === 1);
+    }
+
+    function resetGame() {
+        scores = [501, 501];
+        currentPlayer = 0; dartsInTurn = 0; turnScore = 0; scoreAtStartOfTurn = 501;
+        document.getElementById('last-0').innerText = "Last Turn: -";
+        document.getElementById('last-1').innerText = "Last Turn: -";
+        document.getElementById('status').innerText = "PLAYER 1: Dart 1";
+        updateDisplay();
+        setMult(1);
+    }
+    updateDisplay();
+</script>
+</body>
+</html>
